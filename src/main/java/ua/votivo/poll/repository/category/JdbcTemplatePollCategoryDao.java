@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 import ua.votivo.poll.dto.response.CategoryResponse;
 
 @Repository
-@ConditionalOnProperty(name = "app.categories.persistence", havingValue = "jdbc-template", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.categories.persistence", havingValue = "jdbc-template")
 public class JdbcTemplatePollCategoryDao implements PollCategoryDao {
     private final JdbcTemplate jdbc;
 

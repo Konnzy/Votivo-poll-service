@@ -1106,7 +1106,7 @@
       },
       "get": {
         "summary": "Search own categories",
-        "description": "Return the user's categories ordered by ID. The optional name filter matches a case-insensitive literal substring.",
+        "description": "Return the user's categories ordered by ID. The optional name filter matches a case-insensitive literal substring. With the default JPA implementation, Spring Data generates this query from the repository method name.",
         "parameters": [
           {
             "name": "name",
@@ -1290,7 +1290,7 @@
       },
       "delete": {
         "summary": "Delete a category",
-        "description": "Remove the category owned by the authenticated user.",
+        "description": "Remove the category owned by the authenticated user. The database clears the category association from any linked polls.",
         "responses": {
           "204": {
             "description": "Category deleted"
@@ -1386,6 +1386,175 @@
           },
           "415": {
             "description": "Unsupported request content type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/poll-categories/empty": {
+      "get": {
+        "summary": "List empty categories",
+        "description": "Return the authenticated user's categories that contain no polls. The search uses a named JPQL query.",
+        "responses": {
+          "200": {
+            "description": "Matching categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PollCategory"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials"
+          },
+          "403": {
+            "description": "User role required or account deletion in progress"
+          },
+          "406": {
+            "description": "Requested response media type is unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/poll-categories/by-poll/{pollId}": {
+      "parameters": [
+        {
+          "name": "pollId",
+          "in": "path",
+          "description": "Identifier of a poll owned by the caller.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "required": true
+        }
+      ],
+      "get": {
+        "summary": "Find the category of a poll",
+        "description": "Return the category attached to a poll owned by the caller. A JPQL join resolves the association.",
+        "responses": {
+          "200": {
+            "description": "Category found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollCategory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials"
+          },
+          "403": {
+            "description": "User role required or account deletion in progress"
+          },
+          "406": {
+            "description": "Requested response media type is unavailable"
+          },
+          "404": {
+            "description": "No category is linked to a poll owned by the caller with this identifier",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/poll-categories/{id}/polls/{pollId}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "description": "Database-generated category ID.",
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "required": true
+        },
+        {
+          "name": "pollId",
+          "in": "path",
+          "description": "Identifier of a poll owned by the caller.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "required": true
+        }
+      ],
+      "put": {
+        "summary": "Assign an owned draft to a category",
+        "description": "Attach an unblocked draft to a category owned by the same user. Assigning another category replaces the current association.",
+        "responses": {
+          "204": {
+            "description": "Draft assigned"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials"
+          },
+          "403": {
+            "description": "User role required or account deletion in progress"
+          },
+          "404": {
+            "description": "The poll or category is missing or belongs to another user",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The poll cannot be edited or the association conflicts with existing data",
             "content": {
               "application/problem+json": {
                 "schema": {
