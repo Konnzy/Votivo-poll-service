@@ -1,0 +1,447 @@
+{
+  "info": {
+    "name": "Votivo Poll Service – Lab 4: REST",
+    "description": "Run in order against an isolated Poll Service. Set baseUrl and accessToken in a Postman environment. Set internalAuth only if the service is configured to require X-Internal-Auth.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "internalAuth",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "pollId",
+      "value": ""
+    },
+    {
+      "key": "questionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create draft",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Lab {{runId}}\",\n  \"description\": \"Original\",\n  \"accessType\": \"PUBLIC\",\n  \"anonymous\": false,\n  \"questions\": [\n    {\n      \"text\": \"Lunch?\",\n      \"type\": \"SINGLE\",\n      \"options\": [\n        {\n          \"text\": \"Pizza\"\n        },\n        {\n          \"text\": \"Salad\"\n        }\n      ]\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('runId', Date.now().toString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); });",
+              "const created = pm.response.json();",
+              "pm.collectionVariables.set('pollId', created.id);",
+              "pm.test(\"Location identifies created draft\", () => { pm.expect(pm.response.headers.get('Location')).to.include(created.id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read draft",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Draft state\", () => { pm.expect(pm.response.json().status).to.eql('DRAFT'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter and page own polls",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/mine?status=DRAFT&title=lab%20{{runId}}&page=0&size=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Only the created draft matches\", () => { pm.expect(pm.response.json().totalElements).to.eql(1); });",
+              "pm.test(\"Single page entry\", () => { pm.expect(pm.response.json().content[0].id).to.eql(pm.collectionVariables.get('pollId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replace draft with PUT",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Lab {{runId}}\",\n  \"description\": \"Replaced\",\n  \"accessType\": \"PUBLIC\",\n  \"anonymous\": false,\n  \"questions\": [\n    {\n      \"text\": \"Lunch?\",\n      \"type\": \"SINGLE\",\n      \"options\": [\n        {\n          \"text\": \"Pizza\"\n        },\n        {\n          \"text\": \"Salad\"\n        }\n      ]\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('questionId', pm.response.json().questions[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rename with JSON Patch",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json-patch+json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"op\": \"replace\",\n    \"path\": \"/title\",\n    \"value\": \"Renamed {{runId}}\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Unmentioned description\", () => { pm.expect(pm.response.json().description).to.eql('Replaced'); });",
+              "pm.test(\"Question ID preserved\", () => { pm.expect(pm.response.json().questions[0].id).to.eql(pm.collectionVariables.get('questionId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit description with Merge Patch",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/merge-patch+json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Merged\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Retains renamed title\", () => { pm.expect(pm.response.json().title).to.include('Renamed'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid JSON Patch",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json-patch+json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"op\": \"replace\",\n    \"path\": \"/description\",\n    \"value\": \"Must not persist\"\n  },\n  {\n    \"op\": \"test\",\n    \"path\": \"/title\",\n    \"value\": \"Different title\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check failed patch changed nothing",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Description stayed merged\", () => { pm.expect(pm.response.json().description).to.eql('Merged'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject ordinary JSON for PATCH",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 415\", () => { pm.response.to.have.status(415); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Require authentication for creation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Lab {{runId}}\",\n  \"description\": \"Original\",\n  \"accessType\": \"PUBLIC\",\n  \"anonymous\": false,\n  \"questions\": [\n    {\n      \"text\": \"Lunch?\",\n      \"type\": \"SINGLE\",\n      \"options\": [\n        {\n          \"text\": \"Pizza\"\n        },\n        {\n          \"text\": \"Salad\"\n        }\n      ]\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete draft",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm deletion",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/polls/{{pollId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

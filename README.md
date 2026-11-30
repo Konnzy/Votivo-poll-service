@@ -18,6 +18,7 @@ Layered architecture: **Controller → Service → Repository → PostgreSQL**.
 Packages under `src/main/java/ua/votivo/poll` separate controllers, DTOs, services, models, repositories, mapping, security, and error handling.
 
 API documentation: [OpenAPI specification](docs/api.json).
+Manual API checks: [Postman lab collections](docs/postman/README.md).
 
 Deadlines are stored in UTC and cannot be changed after publication. A background job checks due
 polls every five seconds, locks and rechecks each poll, and commits `CLOSED` with a `poll.ended`

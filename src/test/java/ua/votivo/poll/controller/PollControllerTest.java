@@ -48,6 +48,73 @@ class PollControllerTest {
         mvc.perform(get(BASE + "/mine")).andExpect(status().isUnauthorized());
     }
 
+    @Test void combinesOwnerStatusAndTitleFiltersBeforePagination() throws Exception {
+        String first = create(VALID.replace("Survey", "Spring first"));
+        create(VALID.replace("Survey", "Spring second"));
+        String published = create(VALID.replace("Survey", "Spring published"));
+        transition(published, "publish", "PUBLISHED");
+        create(VALID.replace("Survey", "Unrelated"));
+        mvc.perform(post(BASE).with(other()).contentType(MediaType.APPLICATION_JSON)
+                .content(VALID.replace("Survey", "Spring private"))).andExpect(status().isCreated());
+
+        mvc.perform(get(BASE + "/mine").with(owner()).param("status", "DRAFT")
+                        .param("title", "sPrInG").param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(first));
+        mvc.perform(get(BASE + "/mine").with(owner()).param("title", "published"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(published));
+    }
+
+    @Test void patchFormatsPreserveUntouchedFieldsAndChildIds() throws Exception {
+        String id = create(VALID);
+        String url = BASE + "/" + id;
+        String questionId = JsonPath.read(mvc.perform(get(url).with(owner()))
+                .andReturn().getResponse().getContentAsString(), "$.questions[0].id");
+        mvc.perform(patch(url).with(owner()).contentType("application/json-patch+json")
+                        .content("""
+                                [{"op":"test","path":"/title","value":"Survey"},
+                                 {"op":"replace","path":"/title","value":"Updated"}]
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Updated"))
+                .andExpect(jsonPath("$.questions[0].id").value(questionId));
+        mvc.perform(patch(url).with(owner()).contentType("application/merge-patch+json")
+                        .content("""
+                                {"description":"New details","endsAt":null}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Updated"))
+                .andExpect(jsonPath("$.description").value("New details"))
+                .andExpect(jsonPath("$.endsAt").doesNotExist())
+                .andExpect(jsonPath("$.questions[0].id").value(questionId));
+    }
+
+    @Test void invalidPatchIsAtomicAndPublishedPollCannotBePatched() throws Exception {
+        String id = create(VALID);
+        String url = BASE + "/" + id;
+        mvc.perform(patch(url).with(owner()).contentType("application/json-patch+json")
+                        .content("""
+                                [{"op":"replace","path":"/title","value":"Changed"},
+                                 {"op":"test","path":"/description","value":"Wrong"}]
+                                """))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch(url).with(owner()).contentType("application/merge-patch+json")
+                        .content("{\"title\":null}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch(url).with(owner()).contentType("application/merge-patch+json")
+                        .content("{\"status\":\"PUBLISHED\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch(url).with(owner()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnsupportedMediaType());
+        mvc.perform(get(url).with(owner())).andExpect(jsonPath("$.title").value("Survey"));
+        transition(id, "publish", "PUBLISHED");
+        mvc.perform(patch(url).with(owner()).contentType("application/merge-patch+json").content("{}"))
+                .andExpect(status().isConflict());
+    }
+
     @Test void pollWithoutDeadlineCanBePublishedAndClosedManually() throws Exception {
         String noDeadline = VALID.replace("\"endsAt\":\"2099-12-31T12:00:00Z\",", "");
         String id = create(noDeadline);
