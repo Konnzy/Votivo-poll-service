@@ -2,6 +2,7 @@ package ua.votivo.poll.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -9,7 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ua.votivo.poll.dto.request.CategoryRequest;
 import ua.votivo.poll.dto.response.CategoryResponse;
+import ua.votivo.poll.exception.PollNotFoundException;
+import ua.votivo.poll.repository.PollRepository;
 import ua.votivo.poll.repository.category.PollCategoryDao;
+import ua.votivo.poll.repository.category.PollCategoryRepository;
 import ua.votivo.poll.security.CurrentUserProvider;
 
 @Service
@@ -19,12 +23,19 @@ public class PollCategoryServiceImpl implements PollCategoryService {
     private final PollCategoryDao categories;
     private final CurrentUserProvider users;
     private final PollOwnerLifecycleService lifecycle;
+    private final PollCategoryRepository jpaCategories;
+    private final PollRepository polls;
+    private final PollValidationService validation;
 
     public PollCategoryServiceImpl(PollCategoryDao categories, CurrentUserProvider users,
-                                   PollOwnerLifecycleService lifecycle) {
+                                   PollOwnerLifecycleService lifecycle, PollCategoryRepository jpaCategories,
+                                   PollRepository polls, PollValidationService validation) {
         this.categories = categories;
         this.users = users;
         this.lifecycle = lifecycle;
+        this.jpaCategories = jpaCategories;
+        this.polls = polls;
+        this.validation = validation;
     }
 
     @Override
@@ -52,6 +63,30 @@ public class PollCategoryServiceImpl implements PollCategoryService {
     @Override
     public List<CategoryResponse> findByName(String name) {
         return categories.findByName(users.require().id(), name.strip());
+    }
+
+    @Override
+    public List<CategoryResponse> findEmpty() {
+        return jpaCategories.findEmptyByOwnerId(users.require().id()).stream()
+                .map(category -> new CategoryResponse(category.getId(), category.getName())).toList();
+    }
+
+    @Override
+    public CategoryResponse findForPoll(UUID pollId) {
+        var category = jpaCategories.findForPoll(users.require().id(), pollId).orElseThrow(this::notFound);
+        return new CategoryResponse(category.getId(), category.getName());
+    }
+
+    @Override
+    @Transactional
+    public void assignPoll(long id, UUID pollId) {
+        String ownerId = activeOwner();
+        var category = jpaCategories.findByOwnerIdAndId(ownerId, id).orElseThrow(this::notFound);
+        var poll = polls.findById(pollId)
+                .filter(candidate -> candidate.getOwnerId().equals(ownerId))
+                .orElseThrow(PollNotFoundException::new);
+        validation.requireEditable(poll);
+        poll.assignCategory(category);
     }
 
     @Override

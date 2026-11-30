@@ -38,3 +38,24 @@ Postman access token's `sub` claim as the `owner_id` variable, for example:
 ```sh
 psql -h localhost -p 5433 -U poll -d polls -v owner_id="<JWT sub>" -f docs/sql/lab-5-demo.sql
 ```
+
+## Lab 6
+
+Use `POLL_CATEGORY_PERSISTENCE=jpa` (the default in this branch) and run the
+[JPA collection](lab-6.postman_collection.json). The collection demonstrates:
+
+- A derived query using **Search by case-insensitive substring**.
+- A named JPQL query using **Named JPQL finds an empty category**, then
+  checking that the category disappears from the empty result after assignment.
+- A JPQL query with `@Query` using **JPQL joins the first draft to the
+  category** and repeating the query for a second draft in the same category.
+- A successful batch and a failed batch. The API reads confirm both committed
+  rows and confirm that the first insert of the failed batch was rolled back.
+
+For an additional set of sample data, run [the lab 6 seed](../sql/lab-6-demo.sql)
+after Flyway has run. It loads categories and assigns two draft polls to the
+same category for the given owner.
+
+```sh
+psql -h localhost -p 5433 -U poll -d polls -v owner_id="<JWT sub>" -f docs/sql/lab-6-demo.sql
+```

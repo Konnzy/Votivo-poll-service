@@ -5,7 +5,8 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
-import org.springframework.dao.DuplicateKeyException;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +41,22 @@ public class PollCategoryController {
         return service.findByName(name);
     }
 
+    @GetMapping("/empty")
+    public List<CategoryResponse> emptyCategories() {
+        return service.findEmpty();
+    }
+
+    @GetMapping("/by-poll/{pollId}")
+    public CategoryResponse byPoll(@PathVariable UUID pollId) {
+        return service.findForPoll(pollId);
+    }
+
+    @PutMapping("/{id}/polls/{pollId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void assignPoll(@PathVariable @Positive long id, @PathVariable UUID pollId) {
+        service.assignPoll(id, pollId);
+    }
+
     @GetMapping("/{id}")
     public CategoryResponse get(@PathVariable @Positive long id) {
         return service.get(id);
@@ -56,8 +73,8 @@ public class PollCategoryController {
         service.delete(id);
     }
 
-    @ExceptionHandler(DuplicateKeyException.class)
-    ProblemDetail duplicateName() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "A category with this name already exists");
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail constraintConflict() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Category conflicts with existing data");
     }
 }

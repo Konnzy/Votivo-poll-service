@@ -44,6 +44,9 @@ public class Poll {
     private Instant closedAt;
     private Instant archivedAt;
     private Instant endsAt;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private PollCategory category;
     @OneToMany(mappedBy = "poll", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderColumn(name = "position")
     private List<Question> questions = new ArrayList<>();
@@ -98,6 +101,13 @@ public class Poll {
     public Instant getEndsAt() { return endsAt; }
 
     public void block() { this.blocked = true; this.updatedAt = Instant.now(); }
+    public void assignCategory(PollCategory category) {
+        if (this.category != category) {
+            this.category = category;
+            this.updatedAt = Instant.now();
+        }
+    }
+
     public UUID getId() { return id; }
     public String getOwnerId() { return ownerId; }
     public String getTitle() { return title; }
