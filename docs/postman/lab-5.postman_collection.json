@@ -1,0 +1,448 @@
+{
+  "info": {
+    "name": "Votivo Poll Service – Lab 5: JdbcTemplate and JdbcClient",
+    "description": "Run in order against an isolated Poll Service. Set baseUrl and accessToken in a Postman environment. Set internalAuth only if the service is configured to require X-Internal-Auth.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "internalAuth",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "batchA",
+      "value": ""
+    },
+    {
+      "key": "batchB",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create category and get generated ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Spring-{{runId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('runId', Date.now().toString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); });",
+              "const id = pm.response.json().id;",
+              "pm.collectionVariables.set('categoryId', id);",
+              "pm.test(\"Positive generated ID\", () => { pm.expect(id).to.be.a('number').and.greaterThan(0); });",
+              "pm.test(\"Category Location\", () => { pm.expect(pm.response.headers.get('Location')).to.include(String(id)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read category",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/{{categoryId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Created category\", () => { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('categoryId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search by case-insensitive substring",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories?name=SPRING-{{runId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Own category found\", () => { pm.expect(pm.response.json().map(row => row.id)).to.include(pm.collectionVariables.get('categoryId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rename category",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/{{categoryId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Renamed-{{runId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Updated name\", () => { pm.expect(pm.response.json().name).to.eql('Renamed-' + pm.collectionVariables.get('runId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a blank name",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/{{categoryId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \" \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Commit a batch of two categories",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/batch",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categories\": [\n    {\n      \"name\": \"Commit-{{runId}}-A\"\n    },\n    {\n      \"name\": \"Commit-{{runId}}-B\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); });",
+              "const batch = pm.response.json();",
+              "pm.collectionVariables.set('batchA', batch[0].id);",
+              "pm.collectionVariables.set('batchB', batch[1].id);",
+              "pm.test(\"Two generated IDs\", () => { pm.expect(batch).to.have.lengthOf(2); pm.expect(batch[0].id).not.to.eql(batch[1].id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm both rows committed",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories?name=commit-{{runId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"Both committed rows are visible\", () => { pm.expect(pm.response.json().map(row => row.id)).to.have.members([pm.collectionVariables.get('batchA'), pm.collectionVariables.get('batchB')]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fail on the second insert",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/batch",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categories\": [\n    {\n      \"name\": \"Rollback-{{runId}}\"\n    },\n    {\n      \"name\": \"Commit-{{runId}}-B\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify first insert was rolled back",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories?name=rollback-{{runId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => { pm.response.to.have.status(200); });",
+              "pm.test(\"No partial rows\", () => { pm.expect(pm.response.json()).to.have.lengthOf(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clean up first committed row",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/{{batchA}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clean up second committed row",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/{{batchB}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete category",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/{{categoryId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify category has been deleted",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Auth",
+            "value": "{{internalAuth}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/poll-categories/{{categoryId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -17,3 +17,24 @@ Use the Collection Runner and keep the default request order. Credentials belong
 filtering with pagination, both PATCH media types, and expected error responses.
 It also reads the draft after a failed PATCH to check that the earlier operation
 in the same patch did not persist.
+
+## Lab 5
+
+Run the [JDBC collection](lab-5.postman_collection.json) once with
+`POLL_CATEGORY_PERSISTENCE=jdbc-template` and once with
+`POLL_CATEGORY_PERSISTENCE=jdbc-client`. Restart Poll Service after switching.
+Both runs check CRUD, search and the generated identifier.
+
+- **Commit a batch of two categories** creates two rows. **Confirm both rows
+  committed** checks that both can be read.
+- **Fail on the second insert** sends a new name followed by a duplicate. The
+  service returns 409. **Verify first insert was rolled back** checks that the
+  new name is absent.
+
+After the application has run its Flyway migrations, you can populate an
+isolated database with [sample categories](../sql/lab-5-demo.sql). Pass your
+Postman access token's `sub` claim as the `owner_id` variable, for example:
+
+```sh
+psql -h localhost -p 5433 -U poll -d polls -v owner_id="<JWT sub>" -f docs/sql/lab-5-demo.sql
+```

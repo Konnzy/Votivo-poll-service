@@ -41,6 +41,8 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/votivo}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/votivo/protocol/openid-connect/certs}
 app:
+  categories:
+    persistence: ${POLL_CATEGORY_PERSISTENCE:jdbc-template}
   expiration:
     enabled: ${POLL_EXPIRATION_ENABLED:true}
     interval: ${POLL_EXPIRATION_INTERVAL:5s}
