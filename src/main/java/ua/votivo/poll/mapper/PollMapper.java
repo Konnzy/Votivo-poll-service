@@ -14,6 +14,14 @@ public class PollMapper {
                 q.options().stream().map(o -> new AnswerOption(o.text())).toList())).toList();
     }
 
+    public PollRequest editableContent(Poll poll) {
+        var questions = poll.getQuestions().stream().map(q -> new PollRequest.QuestionRequest(
+                q.getText(), q.getType(), q.getOptions().stream()
+                        .map(o -> new PollRequest.AnswerOptionRequest(o.getText())).toList())).toList();
+        return new PollRequest(poll.getTitle(), poll.getDescription(), poll.getAccessType(),
+                poll.isAnonymous(), poll.isAllowVoteChange(), poll.getEndsAt(), questions);
+    }
+
     public PollResponse response(Poll poll, boolean includeShareToken) {
         return new PollResponse(poll.getId(), poll.getOwnerId(), poll.getTitle(), poll.getDescription(),
                 poll.getStatus(), poll.getAccessType(), poll.isAnonymous(), poll.isAllowVoteChange(), poll.isBlocked(),

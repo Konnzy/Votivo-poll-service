@@ -23,12 +23,14 @@ public class PollService {
     private final PollMapper mapper;
     private final PollAccessService access;
     private final PollValidationService validation;
+    private final PollPatch pollPatch;
     private final CurrentUserProvider users;
     private final PollEvents events;
     private final PollOwnerLifecycleService lifecycle;
 
     public PollService(PollRepository repository, PollMapper mapper, PollAccessService access,
-                       PollValidationService validation, CurrentUserProvider users, PollEvents events, PollOwnerLifecycleService lifecycle) {
+                       PollValidationService validation, CurrentUserProvider users, PollEvents events,
+                       PollOwnerLifecycleService lifecycle, PollPatch pollPatch) {
         this.repository = repository;
         this.mapper = mapper;
         this.access = access;
@@ -36,6 +38,7 @@ public class PollService {
         this.users = users;
         this.events = events;
         this.lifecycle = lifecycle;
+        this.pollPatch = pollPatch;
     }
 
     @Transactional
@@ -74,8 +77,9 @@ public class PollService {
     }
 
     @PreAuthorize("!hasRole('ADMIN')")
-    public PageResponse<PollSummaryResponse> mine(int page, int size) {
-        return PageResponse.from(repository.findByOwnerId(users.require().id(), page(page, size)).map(mapper::summary));
+    public PageResponse<PollSummaryResponse> mine(int page, int size, PollStatus status, String title) {
+        return PageResponse.from(repository.findOwned(users.require().id(), status, title, page(page, size))
+                .map(mapper::summary));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -88,11 +92,32 @@ public class PollService {
     public PollResponse update(UUID id, PollRequest request) {
         var poll = owned(id);
         validation.requireEditable(poll);
-        poll.replaceContent(request.title(), request.description(), request.accessType(),
-                request.anonymous(), mapper.questions(request));
+        applyEdit(poll, request, true);
+        return mapper.response(poll, true);
+    }
+
+    @Transactional
+    @PreAuthorize("!hasRole('ADMIN')")
+    public PollResponse patch(UUID id, String document, PollPatch.Format format) {
+        var poll = owned(id);
+        validation.requireEditable(poll);
+        var current = mapper.editableContent(poll);
+        var updated = pollPatch.apply(current, document, format);
+        if (!current.equals(updated)) {
+            applyEdit(poll, updated, !current.questions().equals(updated.questions()));
+        }
+        return mapper.response(poll, true);
+    }
+
+    private void applyEdit(Poll poll, PollRequest request, boolean replaceQuestions) {
+        if (replaceQuestions) {
+            poll.replaceContent(request.title(), request.description(), request.accessType(),
+                    request.anonymous(), mapper.questions(request));
+        } else {
+            poll.editDetails(request.title(), request.description(), request.accessType(), request.anonymous());
+        }
         poll.endsAt(request.endsAt());
         poll.allowVoteChange(Boolean.TRUE.equals(request.allowVoteChange()));
-        return mapper.response(poll, true);
     }
 
     @Transactional

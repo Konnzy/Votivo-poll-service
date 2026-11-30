@@ -6,7 +6,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ua.votivo.poll.dto.request.PollRequest;
 import ua.votivo.poll.dto.response.*;
+import ua.votivo.poll.service.PollPatch.Format;
 import ua.votivo.poll.service.PollService;
+import ua.votivo.poll.model.enums.PollStatus;
 import java.net.URI;
 import java.util.UUID;
 
@@ -36,13 +38,25 @@ public class PollController {
 
     @GetMapping("/mine")
     public PageResponse<PollSummaryResponse> mine(@RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return service.mine(page, size);
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(required = false) PollStatus status,
+            @RequestParam(defaultValue = "") @Size(max = 200) String title) {
+        return service.mine(page, size, status, title);
     }
 
     @PutMapping("/{id}")
     public PollResponse update(@PathVariable UUID id, @Valid @RequestBody PollRequest request) {
         return service.update(id, request);
+    }
+
+    @PatchMapping(path = "/{id}", consumes = "application/json-patch+json")
+    public PollResponse jsonPatch(@PathVariable UUID id, @RequestBody String document) {
+        return service.patch(id, document, Format.JSON_PATCH);
+    }
+
+    @PatchMapping(path = "/{id}", consumes = "application/merge-patch+json")
+    public PollResponse mergePatch(@PathVariable UUID id, @RequestBody String document) {
+        return service.patch(id, document, Format.MERGE_PATCH);
     }
 
     @PostMapping("/{id}/publish")

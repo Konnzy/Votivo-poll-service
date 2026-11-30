@@ -62,12 +62,16 @@ public class Poll {
 
     public void replaceContent(String title, String description, AccessType accessType,
                                boolean anonymous, List<Question> questions) {
+        editDetails(title, description, accessType, anonymous);
+        this.questions.clear();
+        questions.forEach(question -> { question.attachTo(this); this.questions.add(question); });
+    }
+
+    public void editDetails(String title, String description, AccessType accessType, boolean anonymous) {
         this.title = title;
         this.description = description;
         this.accessType = accessType;
         this.anonymous = anonymous;
-        this.questions.clear();
-        questions.forEach(question -> { question.attachTo(this); this.questions.add(question); });
         this.updatedAt = Instant.now();
     }
 

@@ -19,6 +19,7 @@
     "/api/v1/polls": {
       "get": {
         "summary": "List active public polls",
+        "description": "Return visible published PUBLIC polls, newest first, with zero-based pagination.",
         "responses": {
           "200": {
             "description": "Success",
@@ -43,28 +44,8 @@
           "401": {
             "description": "Missing or invalid bearer token"
           },
-          "403": {
-            "description": "Operation not permitted"
-          },
-          "404": {
-            "description": "Poll not found or not visible",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Invalid lifecycle operation or concurrent update",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+          "406": {
+            "description": "Requested response media type is unavailable"
           }
         },
         "security": [],
@@ -76,7 +57,8 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
-            }
+            },
+            "description": "Zero-based page number."
           },
           {
             "name": "size",
@@ -86,12 +68,14 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20
-            }
+            },
+            "description": "Maximum number of results per page."
           }
         ]
       },
       "post": {
         "summary": "Create a draft owned by JWT subject",
+        "description": "Create a draft for the authenticated user. An empty question list is valid for a draft. The Location header identifies the new poll.",
         "responses": {
           "201": {
             "description": "Success",
@@ -104,10 +88,11 @@
             },
             "headers": {
               "Location": {
+                "description": "URI of the created draft.",
                 "schema": {
-                  "type": "string"
-                },
-                "description": "Created poll URI"
+                  "type": "string",
+                  "format": "uri-reference"
+                }
               }
             }
           },
@@ -127,18 +112,11 @@
           "403": {
             "description": "Operation not permitted"
           },
-          "404": {
-            "description": "Poll not found or not visible",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+          "406": {
+            "description": "Requested response media type is unavailable"
           },
-          "409": {
-            "description": "Invalid lifecycle operation or concurrent update",
+          "415": {
+            "description": "Unsupported request content type",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -163,6 +141,7 @@
     "/api/v1/polls/mine": {
       "get": {
         "summary": "List own polls in all states",
+        "description": "Return the authenticated user's polls, newest first. Combine status and case-insensitive title-substring filters before applying pagination.",
         "responses": {
           "200": {
             "description": "Success",
@@ -190,25 +169,8 @@
           "403": {
             "description": "Operation not permitted"
           },
-          "404": {
-            "description": "Poll not found or not visible",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Invalid lifecycle operation or concurrent update",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+          "406": {
+            "description": "Requested response media type is unavailable"
           }
         },
         "parameters": [
@@ -219,7 +181,8 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
-            }
+            },
+            "description": "Zero-based page number."
           },
           {
             "name": "size",
@@ -229,6 +192,24 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20
+            },
+            "description": "Maximum number of results per page."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Return polls in this lifecycle state.",
+            "schema": {
+              "$ref": "#/components/schemas/PollStatus"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Case-insensitive literal substring of the title.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
             }
           }
         ]
@@ -243,11 +224,13 @@
           "schema": {
             "type": "string",
             "format": "uuid"
-          }
+          },
+          "description": "Poll identifier."
         }
       ],
       "get": {
         "summary": "Read a visible poll; drafts require owner/admin",
+        "description": "Return a visible poll. Drafts and polls available only by link require owner or administrator access on this route. The share token is returned only to managers.",
         "responses": {
           "200": {
             "description": "Success",
@@ -272,9 +255,6 @@
           "401": {
             "description": "Missing or invalid bearer token"
           },
-          "403": {
-            "description": "Operation not permitted"
-          },
           "404": {
             "description": "Poll not found or not visible",
             "content": {
@@ -285,21 +265,15 @@
               }
             }
           },
-          "409": {
-            "description": "Invalid lifecycle operation or concurrent update",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+          "406": {
+            "description": "Requested response media type is unavailable"
           }
         },
         "security": []
       },
       "put": {
         "summary": "Replace all draft content (question/option IDs may change)",
+        "description": "Replace all editable content of an owned, unblocked draft. Omitted optional fields use their create defaults. Replacing questions or options assigns fresh IDs.",
         "responses": {
           "200": {
             "description": "Success",
@@ -337,8 +311,21 @@
               }
             }
           },
+          "406": {
+            "description": "Requested response media type is unavailable"
+          },
           "409": {
             "description": "Invalid lifecycle operation or concurrent update",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request content type",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -361,6 +348,7 @@
       },
       "delete": {
         "summary": "Delete a never-published draft",
+        "description": "Delete an owned draft and its questions and answers. Polls that have been published cannot be deleted through this operation.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -391,6 +379,9 @@
               }
             }
           },
+          "406": {
+            "description": "Requested response media type is unavailable"
+          },
           "409": {
             "description": "Invalid lifecycle operation or concurrent update",
             "content": {
@@ -402,22 +393,39 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/polls/by-link/{token}": {
-      "parameters": [
-        {
-          "name": "token",
-          "in": "path",
+      },
+      "patch": {
+        "summary": "Partially update a draft",
+        "description": "Apply JSON Patch operations or a JSON Merge Patch object to the editable draft fields. Omitted fields stay unchanged. Null removes optional fields in a merge patch. Each patch is atomic. Question and option IDs are preserved when their content is unchanged.",
+        "requestBody": {
           "required": true,
-          "schema": {
-            "type": "string",
-            "format": "uuid"
+          "content": {
+            "application/json-patch+json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JsonPatchOperation"
+                }
+              },
+              "example": [
+                {
+                  "op": "replace",
+                  "path": "/title",
+                  "value": "Updated title"
+                }
+              ]
+            },
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PollMergePatch"
+              },
+              "example": {
+                "description": "New description",
+                "endsAt": null
+              }
+            }
           }
-        }
-      ],
-      "get": {
-        "summary": "Read an unblocked published/closed/archived LINK poll",
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -430,7 +438,7 @@
             }
           },
           "400": {
-            "description": "Invalid request",
+            "description": "Invalid patch, failed test operation, or invalid resulting draft",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -455,6 +463,9 @@
               }
             }
           },
+          "406": {
+            "description": "Requested response media type is unavailable"
+          },
           "409": {
             "description": "Invalid lifecycle operation or concurrent update",
             "content": {
@@ -464,6 +475,72 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Use application/json-patch+json or application/merge-patch+json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/polls/by-link/{token}": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Share token for a LINK poll."
+        }
+      ],
+      "get": {
+        "summary": "Read an unblocked published/closed/archived LINK poll",
+        "description": "Use the UUID share token to read an unblocked LINK poll after publication. Drafts, blocked polls and public polls are unavailable through this route.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "description": "Poll not found or not visible",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Requested response media type is unavailable"
           }
         },
         "security": []
@@ -472,6 +549,7 @@
     "/api/v1/admin/polls": {
       "get": {
         "summary": "ADMIN: list all polls",
+        "description": "Page through all polls, including drafts and blocked polls. Requires the administrator role.",
         "responses": {
           "200": {
             "description": "Success",
@@ -499,25 +577,8 @@
           "403": {
             "description": "Operation not permitted"
           },
-          "404": {
-            "description": "Poll not found or not visible",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Invalid lifecycle operation or concurrent update",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
+          "406": {
+            "description": "Requested response media type is unavailable"
           }
         },
         "parameters": [
@@ -528,7 +589,8 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
-            }
+            },
+            "description": "Zero-based page number."
           },
           {
             "name": "size",
@@ -538,7 +600,8 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20
-            }
+            },
+            "description": "Maximum number of results per page."
           }
         ]
       }
@@ -552,11 +615,13 @@
           "schema": {
             "type": "string",
             "format": "uuid"
-          }
+          },
+          "description": "Poll identifier."
         }
       ],
       "post": {
         "summary": "ADMIN: block a poll",
+        "description": "Hide a poll from regular users. If it was accepting votes, record an end event in the same transaction.",
         "responses": {
           "200": {
             "description": "Success",
@@ -593,6 +658,9 @@
                 }
               }
             }
+          },
+          "406": {
+            "description": "Requested response media type is unavailable"
           },
           "409": {
             "description": "Invalid lifecycle operation or concurrent update",
@@ -616,11 +684,13 @@
           "schema": {
             "type": "string",
             "format": "uuid"
-          }
+          },
+          "description": "Poll identifier."
         }
       ],
       "post": {
         "summary": "Publish a complete draft",
+        "description": "Publish an owned, unblocked draft with at least one question and two options per question. A configured deadline must be in the future. The publication event is recorded in the same transaction.",
         "responses": {
           "200": {
             "description": "Success",
@@ -657,6 +727,9 @@
                 }
               }
             }
+          },
+          "406": {
+            "description": "Requested response media type is unavailable"
           },
           "409": {
             "description": "Invalid lifecycle operation or concurrent update",
@@ -668,8 +741,7 @@
               }
             }
           }
-        },
-        "description": "Requires a future endsAt and a complete unblocked draft. Voting stops at endsAt; a background job closes the poll and emits poll.ended through the outbox."
+        }
       }
     },
     "/api/v1/polls/{id}/close": {
@@ -681,11 +753,13 @@
           "schema": {
             "type": "string",
             "format": "uuid"
-          }
+          },
+          "description": "Poll identifier."
         }
       ],
       "post": {
         "summary": "Close a published poll",
+        "description": "Stop voting on an owned published poll and record the poll.ended event in the same transaction.",
         "responses": {
           "200": {
             "description": "Success",
@@ -722,6 +796,9 @@
                 }
               }
             }
+          },
+          "406": {
+            "description": "Requested response media type is unavailable"
           },
           "409": {
             "description": "Invalid lifecycle operation or concurrent update",
@@ -745,11 +822,13 @@
           "schema": {
             "type": "string",
             "format": "uuid"
-          }
+          },
+          "description": "Poll identifier."
         }
       ],
       "post": {
         "summary": "Archive a closed poll",
+        "description": "Archive an owned, closed poll while preserving its contents.",
         "responses": {
           "200": {
             "description": "Success",
@@ -787,6 +866,9 @@
               }
             }
           },
+          "406": {
+            "description": "Requested response media type is unavailable"
+          },
           "409": {
             "description": "Invalid lifecycle operation or concurrent update",
             "content": {
@@ -799,6 +881,153 @@
           }
         }
       }
+    },
+    "/api/v1/admin/polls/{id}/close": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "description": "Poll identifier.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "required": true
+        }
+      ],
+      "post": {
+        "summary": "ADMIN: close a poll",
+        "description": "Close an unblocked published poll and record its end event. Repeating the request for an already closed, unblocked poll returns the current state.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Poll not found or not visible",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Requested response media type is unavailable"
+          },
+          "409": {
+            "description": "Invalid lifecycle operation or concurrent update",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/users/{id}/deletion": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "description": "Keycloak user UUID.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "required": true
+        }
+      ],
+      "put": {
+        "summary": "Reserve account deletion",
+        "description": "Reserve deletion for the account and prevent its poll mutations. A user who still owns a published poll cannot reserve deletion.",
+        "security": [
+          {
+            "accountDeletionSecret": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deletion reserved"
+          },
+          "400": {
+            "description": "Invalid user UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service credential"
+          },
+          "409": {
+            "description": "User still owns a published poll",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Release account deletion reservation",
+        "description": "Remove the reservation and allow poll mutations again.",
+        "security": [
+          {
+            "accountDeletionSecret": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Reservation released"
+          },
+          "400": {
+            "description": "Invalid user UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service credential"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -807,6 +1036,11 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "accountDeletionSecret": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Account-Deletion-Secret"
       }
     },
     "schemas": {
@@ -1156,6 +1390,79 @@
           }
         },
         "required": []
+      },
+      "JsonPatchOperation": {
+        "type": "object",
+        "required": [
+          "op",
+          "path"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "replace",
+              "move",
+              "copy",
+              "test"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "JSON Pointer to an editable location."
+          },
+          "from": {
+            "type": "string",
+            "description": "Required for move and copy."
+          },
+          "value": {
+            "description": "Required for add, replace and test."
+          }
+        }
+      },
+      "PollMergePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": ".*\\S.*"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "accessType": {
+            "$ref": "#/components/schemas/AccessType"
+          },
+          "anonymous": {
+            "type": "boolean"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestionRequest"
+            },
+            "maxItems": 50
+          },
+          "allowVoteChange": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
       }
     }
   }

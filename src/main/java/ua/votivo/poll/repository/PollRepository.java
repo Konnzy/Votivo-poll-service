@@ -22,7 +22,13 @@ public interface PollRepository extends JpaRepository<Poll, UUID> {
     @Query("select p from Poll p where p.id = :id")
     Optional<Poll> findForExpiration(UUID id);
     boolean existsByOwnerIdAndStatus(String ownerId, PollStatus status);
-    Page<Poll> findByOwnerId(String ownerId, Pageable pageable);
+    @Query("""
+            select p from Poll p
+            where p.ownerId = :ownerId
+              and (:status is null or p.status = :status)
+              and locate(lower(:title), lower(p.title)) > 0
+            """)
+    Page<Poll> findOwned(String ownerId, PollStatus status, String title, Pageable pageable);
     Page<Poll> findByAccessTypeAndStatusAndBlockedFalse(AccessType accessType, PollStatus status, Pageable pageable);
     Optional<Poll> findByShareToken(UUID shareToken);
 }
